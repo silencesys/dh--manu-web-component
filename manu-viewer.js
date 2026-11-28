@@ -257,6 +257,23 @@
         return String(path).split("/").filter(Boolean).map(encodeURIComponent).join("/");
     }
 
+    /**
+     * Only http(s) pages may be framed. A javascript: URL in an iframe runs in the embedding page's origin,
+     * so a TEI <ref target>, a marker attribute or a payload could otherwise run script on the site.
+     * Relative URLs are resolved against the page first, so they still work.
+     */
+    function safeFrameSrc(src) {
+        if (!src) return "";
+        try {
+            var protocol = new URL(src, window.location.href).protocol;
+            if (protocol === "http:" || protocol === "https:") return src;
+        } catch (e) {
+            // not a URL at all
+        }
+        if (window.console && console.warn) console.warn("manu-viewer: refused to load " + String(src).slice(0, 80));
+        return "";
+    }
+
     function joinUrl(base, path) {
         if (!path) return base;
         return String(base || "").replace(/\/+$/, "") + "/" + encodePath(path);
@@ -615,7 +632,7 @@
 
         _syncFrame() {
             if (!this._iframe) return;
-            var src = this._resolveSrc();
+            var src = safeFrameSrc(this._resolveSrc());
             var height = cssLength(this.getAttribute("height"), "600px");
             this.style.setProperty("--manu-viewer-height", height);
 
